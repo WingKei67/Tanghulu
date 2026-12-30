@@ -11,8 +11,9 @@ export class Spring {
   }
 }
 const fruit = { w: 323, h: 290, overlap: 0, material: 'fruit' } as const
+type Spec = { w: number; h: number; overlap: number; material: keyof typeof materials }
 export class Layer {
-  spec
+  spec: Spec
   squash = new Spring()
   sway = new Spring()
   drop = 0
@@ -22,7 +23,7 @@ export class Layer {
   w = 0
   h = 0
   constructor(public id: number) {
-    this.spec = id < 0 ? fruit : toppings[id]
+    this.spec = id < 0 ? fruit : { w: 210, h: 105, overlap: 26, material: toppings[id].material }
   }
 }
 export type Contact = { index: number; u: number; v: number; dx: number; dy: number }
@@ -52,8 +53,8 @@ export class Stack {
     const prev = this.layers
     this.traits = personality(d.personality)
     const appending =
-      d.ingredients.length === prev.length && prev.every((l, i) => !i || l.id === d.ingredients[i - 1])
-    this.layers = [-1, ...d.ingredients].map((id, i) => {
+      d.toppings.length === prev.length && prev.every((l, i) => !i || l.id === d.toppings[i - 1])
+    this.layers = [-1, ...d.toppings].map((id, i) => {
       if (prev[i]?.id === id) return prev[i]
       const layer = new Layer(id)
       if (animate && appending && i > 0 && i === prev.length) {

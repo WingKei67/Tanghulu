@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { Heart, Dna, Plus, RotateCcw, Bookmark, Share2, Check } from 'lucide-react'
 import { describe, newSeed, type DNA, encode } from '../engine/dna'
 import { breed, pool, rules, type Source } from '../engine/genetics'
-import { type Lang, fruits, features, keys, traits, toppings, personality } from '../engine/catalog'
+import { type Lang, features, keys, traits, toppings, headFruits, personality } from '../engine/catalog'
 import { portrait } from '../renderer/portrait'
 import { Stage, sound, burst } from './Stage'
 import { featureNames, Name } from './Editor'
@@ -74,13 +74,14 @@ export function Breed({
           </p>
           <div className="breakdown">
             {[
-              ...['baseFruit', ...keys].map((k, i) => [
-                i ? featureNames[keys[i - 1]][l] : l ? '水果' : 'Fruit',
-                i ? features[keys[i - 1]][child[keys[i - 1]]][l] : fruits[child.baseFruit][l],
-                result.sources[k],
-              ]),
-              ...result.stack.map((s, i) => [
-                (l ? '配料 ' : 'Layer ') + (i + 1),
+              [
+                l ? '水果头' : 'Head fruit',
+                headFruits[child.headFruit].label[l],
+                result.sources.headFruit,
+              ],
+              ...keys.map((k) => [featureNames[k][l], features[k][child[k]][l], result.sources[k]]),
+              ...result.picked.map((s, i) => [
+                (l ? '配料 ' : 'Topping ') + (i + 1),
                 toppings[s.i].label[l],
                 s.source,
               ]),
@@ -188,8 +189,8 @@ export function Breed({
                 <div className="prob">
                   <h3>{l ? '遗传概率' : 'Inheritance preview'}</h3>
                   <p>
-                    {l ? '水果' : 'Fruit'} · {fruits[a.baseFruit][l]} + {fruits[b.baseFruit][l]}{' '}
-                    <b>{odds(rules.fruitMutation)}</b>
+                    {l ? '水果头' : 'Head fruit'} · {headFruits[a.headFruit].label[l]} +{' '}
+                    {headFruits[b.headFruit].label[l]} <b>{odds(rules.headMutation)}</b>
                   </p>
                   <p>
                     {l ? '妆容' : 'Makeup'} · {features.makeup[a.makeup][l]} +{' '}
@@ -232,7 +233,7 @@ export function Breed({
                         <p key={group}>
                           {names.join(' · ')}{' '}
                           <b>
-                            {i ? pct(rules.unique) : '100%'} {l ? '每层' : 'each'}
+                            {i ? pct(rules.unique) : '100%'} {l ? '每种' : 'each'}
                           </b>
                         </p>
                       )
@@ -240,8 +241,8 @@ export function Breed({
                   })}
                   <small>
                     {l
-                      ? '最多 10 层，共有配料优先。'
-                      : '10 layers max. Shared layers get priority. Extra layers are drawn at random if space runs out.'}
+                      ? '最多 10 种配料，共有配料优先。'
+                      : '10 toppings max. Shared toppings come first. If space runs out, the rest are drawn at random.'}
                   </small>
                 </div>
               ) : (

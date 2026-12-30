@@ -23,7 +23,17 @@ import {
   ShoppingBag,
   Plus,
 } from 'lucide-react'
-import { describe, encode, initial, generate, newSeed, parse, validate, type DNA } from './engine/dna'
+import {
+  describe,
+  encode,
+  initial,
+  generate,
+  loadList,
+  migrate,
+  newSeed,
+  parse,
+  type DNA,
+} from './engine/dna'
 import { personality, toppings, type Lang } from './engine/catalog'
 import { Stage, sound } from './components/Stage'
 import { Editor, Name, Thumb } from './components/Editor'
@@ -56,13 +66,16 @@ function openLink() {
     return false
   }
 }
+// v2 has its own keys. The v1 saves are read once and never overwritten.
+const load = <T,>(key: string, fallback: T, check: (v: any) => T) =>
+  read('v2-' + key, read(key, fallback, check), check)
 const link = openLink()
 type Modal = 'collection' | 'pick' | 'share' | 'stack' | 'import' | 'reset' | 'delete' | null
 function App() {
   const [l, lang] = useState<Lang>(() => read('lang', 0, (v) => (v === 1 ? 1 : 0)))
   const [muted, mute] = useState(() => read('mute', false, Boolean))
-  const [d, set] = useState<DNA>(() => link || read('current', initial, validate))
-  const [saved, saveList] = useState<DNA[]>(() => read('saved', [], (arr) => arr.map(validate)))
+  const [d, set] = useState<DNA>(() => link || load('current', initial, migrate))
+  const [saved, saveList] = useState<DNA[]>(() => load('saved', [], loadList))
   const [history, remember] = useState<DNA[]>([])
   const [mode, setMode] = useState(0),
     [modal, show] = useState<Modal>(null),
@@ -111,7 +124,7 @@ function App() {
     store('lang', l)
   }, [l])
   useEffect(() => {
-    store('current', d)
+    store('v2-current', d)
   }, [d])
   useEffect(() => {
     const update = () => {
@@ -133,18 +146,10 @@ function App() {
     if (location.hash) window.history.replaceState(null, '', location.pathname + location.search)
   }
   function move(a: number, b: number) {
-    const ingredients = [...d.ingredients]
-    if (
-      !Number.isInteger(a) ||
-      a < 0 ||
-      a >= ingredients.length ||
-      b === a ||
-      b < 0 ||
-      b >= ingredients.length
-    )
-      return
-    ingredients.splice(b, 0, ...ingredients.splice(a, 1))
-    change({ ...d, ingredients })
+    const list = [...d.toppings]
+    if (!Number.isInteger(a) || a < 0 || a >= list.length || b === a || b < 0 || b >= list.length) return
+    list.splice(b, 0, ...list.splice(a, 1))
+    change({ ...d, toppings: list })
   }
   function isSaved(dna: DNA) {
     return saved.some((v) => encode(v) === encode(dna))
@@ -153,7 +158,7 @@ function App() {
     const list = isSaved(dna) ? saved : [dna, ...saved]
     saveList(list)
     alert(
-      store('saved', list)
+      store('v2-saved', list)
         ? l
           ? '已保存至收藏'
           : 'Saved to collection'
@@ -278,7 +283,7 @@ function App() {
         ) : (
           <div className={'workspace ' + (mode ? 'solo' : '')}>
             <div className="play">
-              <div className={d.ingredients.length < 2 ? 'scene compact' : 'scene'} ref={scene}>
+              <div className={d.toppings.length < 2 ? 'scene compact' : 'scene'} ref={scene}>
                 <div className="halo" />
                 {['star1', 'star2', 'star3', 'star4', 'star5', 'star6'].map((s) => (
                   <svg key={s} className={'deco ' + s} viewBox="0 0 42 48">
@@ -477,32 +482,37 @@ function App() {
           )}
           {modal === 'stack' && (
             <>
-              <h2>{l ? '调整顺序' : 'Reorder stack'}</h2>
-              <small>{l ? '从上到下' : 'Top to bottom'}</small>
-              {!d.ingredients.length && <p>{l ? '尚未添加配料' : 'No toppings yet'}</p>}
-              {d.ingredients.map((_, j, a) => {
-                const i = a.length - 1 - j,
-                  id = a[i]
-                return (
-                  <div key={j} className="order">
-                    <Thumb id={id} />
-                    {toppings[id].label[l]}
-                    <span />
-                    <button aria-label="Move up" disabled={!j} onClick={() => move(i, i + 1)}>
-                      <ArrowUp />
-                    </button>
-                    <button aria-label="Move down" disabled={!i} onClick={() => move(i, i - 1)}>
-                      <ArrowDown />
-                    </button>
-                    <button
-                      aria-label="Remove"
-                      onClick={() => change({ ...d, ingredients: a.filter((_, k) => i !== k) })}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                )
-              })}
+              <h2>{l ? '调整顺序' : 'Reorder toppings'}</h2>
+              <small>
+                {l
+                  ? '顺序决定名字，靠前的配料优先占位'
+                  : 'Order sets the name. Earlier toppings get first pick of the space.'}
+              </small>
+              {!d.toppings.length && <p>{l ? '尚未添加配料' : 'No toppings yet'}</p>}
+              {d.toppings.map((id, i, a) => (
+                <div key={id} className="order">
+                  <b>{i + 1}</b>
+                  <Thumb id={id} />
+                  {toppings[id].label[l]}
+                  <span />
+                  <button aria-label="Move up" disabled={!i} onClick={() => move(i, i - 1)}>
+                    <ArrowUp />
+                  </button>
+                  <button
+                    aria-label="Move down"
+                    disabled={i === a.length - 1}
+                    onClick={() => move(i, i + 1)}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    aria-label={'Remove ' + toppings[id].label[l]}
+                    onClick={() => change({ ...d, toppings: a.filter((k) => k !== id) })}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ))}
               <button className="primary" onClick={() => show(null)}>
                 {l ? '完成' : 'Done'}
               </button>
@@ -572,7 +582,7 @@ function App() {
                     } else {
                       const next = saved.filter((v) => v !== target)
                       saveList(next)
-                      store('saved', next)
+                      store('v2-saved', next)
                       show('collection')
                     }
                   }}

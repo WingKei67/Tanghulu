@@ -11,11 +11,13 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import {
-  fruits,
   toppings,
+  pickerOrder,
+  maxToppings,
+  keys,
+  headFruits,
   traits,
   features,
-  keys,
   personality,
   type Feature,
   type Lang,
@@ -41,8 +43,8 @@ function sample(d: DNA) {
   face(c, d, 'idle')
   return c.canvas.toDataURL()
 }
-export function Thumb({ id }: { id: string | number }) {
-  return <img className="thumb" draggable="false" src={icon(String(id))} alt="" />
+export function Thumb({ id }: { id: number }) {
+  return <img className="thumb" draggable="false" src={icon(id)} alt="" />
 }
 export function Editor({
   d,
@@ -67,9 +69,10 @@ export function Editor({
   move: (a: number, b: number) => void
   canUndo: boolean
 }) {
-  const [tab, setTab] = useState(1),
-    [feature, selectFeature] = useState<Feature>('eyes')
-  const a = d.ingredients
+  const [tab, setTab] = useState(0),
+    [feature, setFeature] = useState<Feature | 'headFruit'>('headFruit')
+  const a = d.toppings,
+    full = a.length >= maxToppings
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = listRef.current
@@ -79,120 +82,125 @@ export function Editor({
   return (
     <section className="panel editor">
       <div className="tabs">
-        {(l ? ['水果', '配料', '五官', '性格'] : ['Fruit', 'Toppings', 'Face', 'Personality']).map(
-          (name, i) => (
-            <button
-              key={i}
-              className={tab === i ? 'on' : ''}
-              onClick={() => setTab(i)}
-              aria-pressed={tab === i}
-            >
-              <span className={'tabArt art' + i}>
-                {i === 0 ? (
-                  <Thumb id="f0" />
-                ) : i === 1 ? (
-                  <>
-                    <Thumb id={1} />
-                    <Thumb id={2} />
-                  </>
-                ) : i === 2 ? (
-                  <>
-                    <i />
-                    <i />
-                  </>
-                ) : (
-                  <svg viewBox="0 0 40 40">
-                    <defs>
-                      <linearGradient id="heart" x2="0" y2="1">
-                        <stop stopColor="#ff99be" />
-                        <stop offset="1" stopColor="#ec437e" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      fill="url(#heart)"
-                      stroke="#ee4e80"
-                      strokeWidth="1.5"
-                      d="M20 36C-14 15 10 -4 20 10C31 -4 54 15 20 36"
-                    />
-                    <path
-                      d="M9 15Q10 11 14 11"
-                      stroke="white"
-                      strokeWidth="3"
-                      fill="none"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-              </span>
-              {name}
-            </button>
-          ),
-        )}
+        {(l ? ['配料', '脸', '性格'] : ['Toppings', 'Face', 'Personality']).map((name, i) => (
+          <button
+            key={i}
+            className={tab === i ? 'on' : ''}
+            onClick={() => setTab(i)}
+            aria-pressed={tab === i}
+          >
+            <span className={'tabArt art' + (i + 1)}>
+              {i === 0 ? (
+                <>
+                  <Thumb id={18} />
+                  <Thumb id={12} />
+                </>
+              ) : i === 1 ? (
+                <>
+                  <i />
+                  <i />
+                </>
+              ) : (
+                <svg viewBox="0 0 40 40">
+                  <defs>
+                    <linearGradient id="heart" x2="0" y2="1">
+                      <stop stopColor="#ff99be" />
+                      <stop offset="1" stopColor="#ec437e" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    fill="url(#heart)"
+                    stroke="#ee4e80"
+                    strokeWidth="1.5"
+                    d="M20 36C-14 15 10 -4 20 10C31 -4 54 15 20 36"
+                  />
+                  <path
+                    d="M9 15Q10 11 14 11"
+                    stroke="white"
+                    strokeWidth="3"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
+            </span>
+            {name}
+          </button>
+        ))}
       </div>
       <div className="editBody">
         <div className="sectionTitle">
           <h2>
             {pick(
               l
-                ? ['选择水果', '添加配料', '设计五官', '选择性格']
-                : ['Choose your fruit', 'Add toppings', 'Customize face', 'Personality'],
+                ? ['选择配料', '设计脸部', '选择性格']
+                : ['Pick your toppings', 'Customize face', 'Personality'],
             )}
           </h2>
-          {tab === 1 && (
-            <span className="counter">
+          {tab === 0 && (
+            <span className={'counter ' + (full ? 'full' : '')} role="status">
               <Layers size={16} />
-              {a.length} / 10
+              {a.length}/{maxToppings}
             </span>
           )}
         </div>
-        {tab <= 1 ? (
-          <div className={'grid ' + (!tab ? 'fruit' : '')}>
-            {(tab ? toppings.map((t) => t.label) : fruits).map((label, i) => {
-              const selected = tab ? a.includes(i) : d.baseFruit === i
+        {tab === 0 ? (
+          <div className="grid" role="group" aria-label={l ? '配料' : 'Toppings'}>
+            {pickerOrder.map((id) => {
+              const selected = a.includes(id)
               return (
                 <button
-                  key={i}
+                  key={id}
+                  role="checkbox"
+                  aria-checked={selected}
                   className={'tile ' + (selected ? 'selected' : '')}
-                  disabled={!!tab && a.length === 10}
-                  onClick={() => change(tab ? { ...d, ingredients: [...a, i] } : { ...d, baseFruit: i })}
+                  // Selected tiles always stay enabled, so a full character can be edited.
+                  disabled={full && !selected}
+                  onClick={() =>
+                    change({ ...d, toppings: selected ? a.filter((i) => i !== id) : [...a, id] })
+                  }
                 >
-                  <Thumb id={tab ? i : 'f' + i} />
-                  <span>{label[l]}</span>
-                  {selected && (
-                    <b className="check">
-                      <Check size={13} strokeWidth={4} />
-                    </b>
-                  )}
+                  <Thumb id={id} />
+                  <span>{toppings[id].label[l]}</span>
+                  <b className="check">{selected && <Check size={13} strokeWidth={4} />}</b>
                 </button>
               )
             })}
           </div>
-        ) : tab === 2 ? (
+        ) : tab === 1 ? (
           <div className="features">
             <div className="chips">
-              {keys.map((k) => (
-                <button
-                  key={k}
-                  className={k === feature ? 'active' : ''}
-                  onClick={() => selectFeature(k)}
-                >
-                  {featureNames[k][l]}
+              {(['headFruit', ...keys] as const).map((k) => (
+                <button key={k} className={k === feature ? 'active' : ''} onClick={() => setFeature(k)}>
+                  {k === 'headFruit' ? (l ? '水果头' : 'Head fruit') : featureNames[k][l]}
                 </button>
               ))}
             </div>
             <div className="samples">
-              {features[feature].map((name, i) =>
-                feature === 'shell' && i === 3 && d.shell !== 3 ? null : (
-                  <button
-                    key={i}
-                    className={'tile ' + (i === d[feature] ? 'selected' : '')}
-                    onClick={() => change({ ...d, [feature]: i })}
-                  >
-                    {feature !== 'shell' && <img alt="" src={sample({ ...d, [feature]: i })} />}
-                    {name[l]}
-                  </button>
-                ),
-              )}
+              {feature === 'headFruit'
+                ? headFruits.map((f, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={i === d.headFruit}
+                      className={'tile ' + (i === d.headFruit ? 'selected' : '')}
+                      onClick={() => change({ ...d, headFruit: i })}
+                    >
+                      <Thumb id={f.topping} />
+                      {f.label[l]}
+                    </button>
+                  ))
+                : features[feature].map((name, i) =>
+                    feature === 'shell' && i === 3 && d.shell !== 3 ? null : (
+                      <button
+                        key={i}
+                        className={'tile ' + (i === d[feature] ? 'selected' : '')}
+                        onClick={() => change({ ...d, [feature]: i })}
+                      >
+                        {feature !== 'shell' && <img alt="" src={sample({ ...d, [feature]: i })} />}
+                        {name[l]}
+                      </button>
+                    ),
+                  )}
             </div>
           </div>
         ) : (
@@ -221,7 +229,7 @@ export function Editor({
       <div className="stack">
         <div className="sectionTitle">
           <button onClick={manage} className="stackTitle">
-            {l ? '我的糖葫芦' : 'Your stack'}
+            {l ? '我的配料' : 'Your toppings'}
             <ChevronRight size={19} />
           </button>
           <div className="smallActions">
@@ -237,12 +245,12 @@ export function Editor({
         </div>
         <div className="stackList" ref={listRef}>
           {a.length === 0 ? (
-            <span>{l ? '从上方选择配料' : 'Choose a topping to start stacking'}</span>
+            <span>{l ? '从上方选择配料' : 'Tap a topping to plant it'}</span>
           ) : (
             a.map((id, i) => (
               <div
                 className="slot"
-                key={i}
+                key={id}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))}
                 onDragOver={(e) => e.preventDefault()}
@@ -261,7 +269,7 @@ export function Editor({
                 </button>
                 <button
                   className="remove"
-                  onClick={() => change({ ...d, ingredients: a.filter((_, j) => j !== i) })}
+                  onClick={() => change({ ...d, toppings: a.filter((k) => k !== id) })}
                   aria-label={(l ? '移除 ' : 'Remove ') + toppings[id].label[l]}
                 >
                   <X size={14} strokeWidth={3} />

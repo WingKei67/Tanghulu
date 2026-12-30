@@ -2,6 +2,7 @@ import { brush, canvas, type Ctx } from './paint'
 import { face, fruit, type Mood } from './fruit'
 import { seeded, type DNA } from '../engine/dna'
 import { toppings } from '../engine/catalog'
+import { pieceArt, thumb } from './art'
 
 function swirl(c: Ctx, art: string) {
   const { path, linear, oval } = brush(c)
@@ -24,162 +25,82 @@ function swirl(c: Ctx, art: string) {
     for (let j = 0; j < 55; j++) oval(r() * 144 + 30, r() * 47 + 41, 1.4, 1.2, '#7825a547')
   }
 }
-export function foodArt(c: Ctx, art: string, icon = false) {
-  const { oval, rad, linear, path, glow, sparkle } = brush(c)
-  const r = seeded(522)
-  if (art === 'strawberry') {
+// Picker art for materials that have no solid shape of their own.
+export function flowArt(c: Ctx, art: string) {
+  c.save()
+  c.scale(0.44, 0.62)
+  c.translate(-100, -54)
+  if (art === 'chocolate') {
+    // A glossy melted pool with a snapped square resting in it.
+    const { path, linear, oval } = brush(c)
+    path(
+      'M6 52 C4 30 40 20 78 24 C112 14 168 18 190 42 C202 58 186 70 178 68 C172 68 172 92 160 92 C148 92 152 74 138 74 C126 74 126 84 114 84 C102 84 104 72 90 74 C76 76 78 100 64 99 C50 98 56 74 40 72 C22 72 8 66 6 52Z',
+      linear(16, 100, '#b06c47', '#7c3f24', '#56261a', '#371510'),
+      '#35140f',
+      1.4,
+    )
+    path('M20 48 C30 34 56 30 76 33', null, '#ffe3cfb8', 5)
+    oval(66, 88, 3, 5, '#ffe3cf80')
     c.save()
-    c.translate(icon ? 42 : 3, 6)
-    c.scale(icon ? 0.39 : 0.646, 0.34)
-    fruit(c, 0, true)
-    c.restore()
-  } else if (['taro', 'cream', 'matcha'].includes(art)) swirl(c, art)
-  else if (art === 'blueberry') {
-    for (const [x, y, angle] of [
-      [96, 31, -0.3],
-      [49, 62, -0.9],
-      [147, 62, 0.6],
+    c.translate(112, 32)
+    c.rotate(-0.14)
+    for (const [x, y] of [
+      [-30, 4],
+      [4, 4],
+      [-30, -20],
+      [4, -20],
     ]) {
-      c.save()
-      c.translate(x, y)
-      c.scale(0.31, 0.245)
-      c.rotate(angle)
-      c.translate(-150, -136)
-      fruit(c, 4, true)
-      c.restore()
+      path(
+        `M${x} ${y} h32 v22 h-32Z`,
+        linear(y, y + 22, '#a8613f', '#74371f', '#4b1f14'),
+        '#3d1810',
+        1.4,
+      )
+      path(`M${x + 5} ${y + 5} h22 v11 h-22Z`, '#8a482c', '#c98763', 1.2)
     }
-  } else if (art === 'mochi' || art === 'rice' || art === 'sago') {
-    const s = art === 'sago'
+    c.restore()
+  } else if (art !== 'sago') swirl(c, art)
+  else {
+    const { path, oval, linear, rad, glow } = brush(c),
+      r = seeded(522)
     const body = path(
       'M2 56 C2 10 51 3 100 3 C157 3 198 16 198 55 C198 88 156 98 99 98 C44 98 2 87 2 56Z',
-      s
-        ? linear(0, 100, '#fff4a8', '#ffce48', '#ff9b14', '#f57110')
-        : linear(0, 100, '#ffeccc', '#fffef4', '#fff5e8', '#ffddc8', '#ce947c'),
-      s ? '#e4810e' : '#e0aa8b',
+      linear(0, 100, '#fff4a8', '#ffce48', '#ff9b14', '#f57110'),
+      '#e4810e',
       1.3,
     )
     c.save()
     c.clip(body)
-    glow(100, 88, 64, 25, s ? '#fff86cad' : '#fffce4a3')
-    if (s) {
-      for (let i = 0; i < 60; i++) {
-        const x = r() * 194 + 4,
-          y = r() * 88 + 7
-        oval(x, y, 4, 5, rad(x, y, 5, '#ffffdf', '#fff3bfd4', '#ffc73f'))
-      }
-      for (let i = 0; i < 8; i++) {
-        c.save()
-        c.translate(i * 25 + 12, 22 + r() * 26)
-        c.rotate(r() - 0.5)
-        c.fillStyle = linear(-15, 13, '#fff077', '#ffcb22', '#ff8417')
-        c.beginPath()
-        c.roundRect(-12, -12, 24, 24, 4)
-        c.fill()
-        c.restore()
-      }
-      for (let i = 0; i < 16; i++) oval(r() * 130 + 36, 13 + r() * 18, 4, 6, '#ff7668', r())
-    } else if (art === 'rice') {
-      for (let i = 0; i < 360; i++) {
-        const x = r() * 200,
-          y = r() * 95
-        oval(
-          x,
-          y,
-          7,
-          4,
-          linear(y - 4, y + 5, '#fffef3', '#fffbe9', '#eaceaa'),
-          r() * 3,
-          '#dbbd9866',
-          0.6,
-        )
-      }
-    } else {
-      for (let i = 0; i < 230; i++)
-        oval(r() * 200, r() * 96, 0.8, 0.85, i % 2 ? '#b75b2930' : '#ffffffc4')
-      oval(40, 32, 19, 7, '#ffffffed', -0.5)
-      oval(21, 49, 4, 5, 'white')
+    glow(100, 88, 64, 25, '#fff86cad')
+    for (let i = 0; i < 60; i++) {
+      const x = r() * 194 + 4,
+        y = r() * 88 + 7
+      oval(x, y, 5, 4, rad(x, y, 5, '#ffffdf', '#fff3bfd4', '#ffc73f'))
     }
+    for (let i = 0; i < 8; i++) {
+      c.save()
+      c.translate(i * 25 + 12, 22 + r() * 46)
+      c.rotate(r() - 0.5)
+      c.fillStyle = linear(-10, 10, '#fff077', '#ffcb22', '#ff8417')
+      c.beginPath()
+      c.roundRect(-13, -9, 26, 18, 4)
+      c.fill()
+      c.restore()
+    }
+    for (let i = 0; i < 16; i++) oval(r() * 130 + 36, 13 + r() * 50, 6, 3.5, '#ff7668', r())
     c.restore()
-  } else if (art === 'pistachio') {
-    for (const [x, y, a] of [
-      [88, 34, -0.18],
-      [136, 39, 0.24],
-      [50, 58, 0.56],
-      [152, 62, -0.62],
-      [100, 65, -0.15],
-    ]) {
-      c.save()
-      c.translate(x, y)
-      c.rotate(a)
-      oval(0, 0, 40, 28, linear(-27, 27, '#fff2b2', '#e8ad5c', '#a56b3a'), 0, '#b1732d', 1.5)
-      oval(0, -6, 37, 20, '#834636')
-      oval(0, -6, 30, 18, rad(-9, -12, 34, '#e6ed74', '#92bd24', '#537615'))
-      path(
-        'M-40 -2 Q0 26 40 -2 Q33 26 -2 28 Q-36 23 -40 -2',
-        linear(1, 25, '#ffecac', '#e2b071', '#b77939'),
-      )
-      c.restore()
-    }
-  } else if (art === 'milk') {
-    for (let i = 0; i < 4; i++) {
-      c.save()
-      c.translate(i % 2 ? 4 : -1, 60 - i * 19)
-      path(
-        'M5 5 Q37 -23 83 -3 T191 -10 L192 18 Q163 31 119 26 T5 21Z',
-        linear(-12, 30, '#fffced', '#ffe9ab', '#fff9df', '#e5b06b'),
-        '#ddab68',
-        1,
-      )
-      path('M5 5 Q59 41 191 -10', null, '#fff8d5', 7)
-      c.restore()
-    }
-  } else {
-    const choc = art === 'chocolate'
-    for (let i = 0; i < (choc ? 1 : 3); i++) {
-      c.save()
-      c.translate(0, choc ? 0 : 47 - i * 23)
-      c.scale(1, choc ? 1 : 0.56)
-      path(
-        'M4 44 L103 11 L196 45 L196 65 L104 96 L4 65Z',
-        linear(
-          45,
-          99,
-          ...(choc ? ['#a16246', '#552419', '#391815'] : ['#ffdd71', '#e89723', '#b85816']),
-        ),
-      )
-      path(
-        'M4 44 L96 3 L196 42 L104 80Z',
-        linear(0, 80, ...(choc ? ['#cd8363', '#54221c'] : ['#ffe691', '#ffbf39'])),
-      )
-      if (choc) {
-        for (let j = 0; j < 3; j++)
-          for (let k = 0; k < 3; k++) {
-            c.save()
-            c.translate(96 + (j - k) * 31, 4 + (j + k) * 12)
-            path(
-              'M-27 10 L-23 5 L0 -4 L23 5 L28 11 L28 15 L0 25 L-28 15Z',
-              linear(-1, 20, '#e09975', '#a35b40', '#552116', '#431815'),
-              '#612615',
-              1,
-            )
-            path('M-21 6 L0 -2 L22 6 L0 14Z', '#a35939', '#d88b67', 1.5)
-            c.restore()
-          }
-      } else for (let j = 0; j < 70; j++) oval(12 + r() * 174, 43 + r() * 23, 2, 4, '#b467194f')
-      c.restore()
-    }
   }
-  if (icon && art === 'sago') sparkle(150, 50, 11)
+  c.restore()
 }
 export function texture(d: DNA, index: number, mood: Mood, covered: boolean) {
   if (index === -1) {
     const c = canvas(300, 290)
     c.translate(0, 16)
-    fruit(c, d.baseFruit, false, d.shell, d.seed, !covered)
+    fruit(c, d.headFruit, false, d.shell, d.seed, !covered)
     face(c, d, mood)
     if (covered) {
       const { path, linear } = brush(c)
-      if ([0, 2, 5].includes(d.baseFruit)) {
+      if ([0, 2, 5].includes(d.headFruit)) {
         for (const side of [-1, 1]) {
           c.save()
           c.translate(150, 0)
@@ -200,40 +121,20 @@ export function texture(d: DNA, index: number, mood: Mood, covered: boolean) {
     return c.canvas
   }
   const t = toppings[index],
-    c = canvas(t.w, t.h, 2.4)
-  c.scale(t.w / 200, t.h / 100)
-  foodArt(c, t.art)
-  if (covered) {
-    c.globalCompositeOperation = 'source-atop'
-    brush(c).glow(100, 16, 85, 31, '#91357a69')
+    c = canvas(210, 105, 2.4)
+  c.translate(105, 53)
+  c.save()
+  if (t.role === 'flow') {
+    c.scale(1.6, 1.2)
+    flowArt(c, t.art)
+  } else {
+    c.scale(100 / t.h, 100 / t.h)
+    pieceArt(c, t.art)
   }
+  c.restore()
   return c.canvas
 }
-const icons = new Map<string, string>()
-export function icon(k: string) {
-  if (icons.has(k)) return icons.get(k)!
-  const c = canvas(100, 76)
-  if (k[0] === 'f') {
-    c.translate(15, 6)
-    c.scale(0.233, 0.247)
-    fruit(c, +k.slice(1), true)
-  } else {
-    const t = toppings[+k]
-    const w = t.art === 'strawberry' ? 120 : 94,
-      h = ['matcha', 'cream', 'taro'].includes(t.art)
-        ? 70
-        : t.art === 'strawberry'
-          ? 73
-          : t.art === 'mochi'
-            ? 52
-            : 60
-    c.translate((100 - w) / 2, (76 - h) / 2)
-    c.scale(w / 200, h / 100)
-    foodArt(c, t.art, true)
-  }
-  icons.set(k, c.canvas.toDataURL())
-  return icons.get(k)!
-}
+export const icon = (id: number) => thumb(id, flowArt)
 export function stick() {
   const c = canvas(24, 130),
     g = c.createLinearGradient(1, 0, 23, 0)

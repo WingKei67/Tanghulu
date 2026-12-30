@@ -29,8 +29,8 @@ for (const [width, height] of [
 }
 await page.setViewportSize({ width: 1280, height: 800 })
 const shots = []
-for (let i = 0; i < 3; i++) await page.locator('.remove').first().click()
-for (const index of [-1, 8, 0, 5, 9, 7, 10, 3, 11, 4, 6]) {
+while (await page.locator('.remove').count()) await page.locator('.remove').first().click()
+for (const index of [-1, 0, 7, 1, 10, 6, 4, 12, 19, 8, 13]) {
   if (index >= 0) await page.locator('.grid button').nth(index).click()
   await page.waitForTimeout(1030)
   const data = await page.locator('.stage').screenshot()

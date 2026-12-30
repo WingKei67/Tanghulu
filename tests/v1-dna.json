@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "seed": 16432,
+  "baseFruit": 2,
+  "ingredients": [0, 1, 2],
+  "eyes": 0,
+  "eyebrows": 0,
+  "mouth": 0,
+  "blush": 0,
+  "makeup": 2,
+  "expression": 0,
+  "shell": 0,
+  "personality": [1, 0, 0, 1],
+  "generation": 1
+}

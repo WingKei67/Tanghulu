@@ -1,15 +1,12 @@
-import { seeded, validate, type DNA } from './dna'
-import { features, fruits, keys } from './catalog'
-export const rules = { fruitMutation: 0.1, makeupMutation: 0.2, rare: 0.01, unique: 0.5, parentA: 0.5 }
+import { seeded, shuffled, validate, type DNA } from './dna'
+import { features, headFruits, keys, maxToppings } from './catalog'
+export const rules = { headMutation: 0.1, makeupMutation: 0.2, rare: 0.01, unique: 0.5, parentA: 0.5 }
 export type Source = 'A' | 'B' | 'both' | 'mutation'
 export function pool(a: DNA, b: DNA) {
-  const available = b.ingredients.slice()
-  const out = a.ingredients.map((i) => {
-    const idx = available.indexOf(i)
-    if (idx >= 0) available.splice(idx, 1)
-    return { i, source: (idx >= 0 ? 'both' : 'A') as Source }
-  })
-  return out.concat(available.map((i) => ({ i, source: 'B' })))
+  return [
+    ...a.toppings.map((i) => ({ i, source: (b.toppings.includes(i) ? 'both' : 'A') as Source })),
+    ...b.toppings.filter((i) => !a.toppings.includes(i)).map((i) => ({ i, source: 'B' as Source })),
+  ]
 }
 export function breed(a: DNA, b: DNA, seed: number, config = rules) {
   const r = seeded(seed),
@@ -31,7 +28,7 @@ export function breed(a: DNA, b: DNA, seed: number, config = rules) {
     sources[k] = x === y ? 'both' : chooseA ? 'A' : 'B'
     return chooseA ? x : y
   }
-  d.baseFruit = inherit('baseFruit', a.baseFruit, b.baseFruit, fruits.length, config.fruitMutation)
+  d.headFruit = inherit('headFruit', a.headFruit, b.headFruit, headFruits.length, config.headMutation)
   for (const k of keys)
     d[k] = inherit(
       k,
@@ -43,13 +40,12 @@ export function breed(a: DNA, b: DNA, seed: number, config = rules) {
   d.personality.forEach((v, i) => (d.personality[i] = inherit(String(i), v, b.personality[i])))
   const candidates = pool(a, b)
   const common = candidates.filter((c) => c.source === 'both')
-  const extra = candidates.filter((c) => c.source !== 'both' && r() < config.unique)
-  for (let i = extra.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1))
-    ;[extra[i], extra[j]] = [extra[j], extra[i]]
-  }
-  const selected = new Set([...common, ...extra].slice(0, 10))
-  const stack = candidates.filter((c) => selected.has(c))
-  d.ingredients = stack.map((c) => c.i)
-  return { child: validate(d), sources, stack }
+  const extra = shuffled(
+    candidates.filter((c) => c.source !== 'both' && r() < config.unique),
+    r,
+  )
+  const selected = new Set([...common, ...extra].slice(0, maxToppings))
+  const picked = candidates.filter((c) => selected.has(c))
+  d.toppings = picked.map((c) => c.i)
+  return { child: validate(d), sources, picked }
 }

@@ -14,7 +14,9 @@ const init = async (options) => {
   p.setDefaultTimeout(5500)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (msg) => {
-    if (['error', 'warning'].includes(msg.type())) errors.push(msg.text())
+    // Headless Chromium logs a GPU stall whenever a screenshot reads the WebGL canvas.
+    if (['error', 'warning'].includes(msg.type()) && !/ReadPixels/.test(msg.text()))
+      errors.push(msg.text())
   })
   await p.goto(url)
   await p.waitForSelector('.stage canvas')
@@ -24,6 +26,8 @@ const init = async (options) => {
 const page = await init({ viewport: { width: 1280, height: 800 } })
 const find = (name, p = page) => p.getByRole('button', { name, exact: true })
 const click = (name) => find(name).click()
+const tile = (name, p = page) => p.getByRole('checkbox', { name, exact: true })
+const count = () => page.locator('.counter').textContent()
 const snap = async (name, p = page) =>
   p.screenshot({ path: 'test-results/tang' + name + '.png', fullPage: true })
 const title = () => page.locator('h1').textContent()
@@ -31,16 +35,22 @@ const pause = (ms = 600) => page.waitForTimeout(ms)
 try {
   const original = await title()
   await click('Mute')
-  await click('Blueberry')
+  await tile('Blueberry').click()
   await pause(800)
-  assert.match(await title(), /Blueberry/)
-  await click('Your stack')
-  await find('Move down').first().click()
+  assert.match(await title(), /Banana Blueberry Tanghulu/)
+  assert.equal(await tile('Blueberry').getAttribute('aria-checked'), 'true')
+  assert.equal(await count(), '5/10')
+  await click('Your toppings')
+  await find('Move up').last().click()
   await click('Done')
-  assert.match(await title(), /Blueberry Strawberry/)
-  await click('Remove Blueberry')
+  assert.match(await title(), /Blueberry Banana/)
+  await tile('Blueberry').press('Space')
   assert.equal(await title(), original)
+  assert.equal(await tile('Blueberry').getAttribute('aria-checked'), 'false')
   await click('Undo')
+  assert.equal(await tile('Blueberry').getAttribute('aria-checked'), 'true')
+  await click('Remove Blueberry')
+  assert.equal(await tile('Blueberry').getAttribute('aria-checked'), 'false')
   await click('Reset')
   await page.locator('dialog .primary').click()
   assert.equal(await title(), original)
@@ -58,10 +68,9 @@ try {
   await click('Collection')
   await click('Save current')
   await click('Close')
-  await click('Fruit')
+  await click('Face')
   await snap('fruits')
   await click('Peach')
-  await click('Face')
   await click('Makeup')
   await click('Stars')
   await snap('face')
@@ -143,16 +152,18 @@ try {
   await page.waitForSelector('.prob')
   console.log('Breeding, reveal, import passed')
   await click('Create')
-  for (const name of [
-    'Matcha Cream',
-    'Mango Pomelo Sago',
-    'Pistachio',
-    'Chocolate',
-    'Blueberry',
-    'Whipped Cream',
-    'Glutinous Rice',
-  ])
-    await click(name)
+  // At ten, only the unselected tiles lock. Every selected tile can still be cleared.
+  while ((await count()) !== '10/10')
+    await page.locator('.grid .tile[aria-checked=false]').first().click()
+  assert.equal(await page.locator('.grid .tile:disabled').count(), 10)
+  assert.equal(await page.locator('.grid .tile[aria-checked=true]:disabled').count(), 0)
+  for (const id of await page.locator('.grid .tile[aria-checked=true] span').allTextContents()) {
+    await tile(id).click()
+    assert.equal(await tile(id).getAttribute('aria-checked'), 'false')
+    assert.equal(await count(), '9/10')
+    await click('Undo')
+    assert.equal(await count(), '10/10')
+  }
   await pause(1700)
   await snap('tall')
   const fps = await page.evaluate(async () => {
@@ -164,25 +175,45 @@ try {
     }
     return (frames * 1000) / (performance.now() - start)
   })
-  console.log('Headless ten-layer fps', fps)
+  console.log('Headless ten-topping fps', fps)
   await click('切换中文')
   await pause(450)
   await snap('zh')
   await page.reload()
   await page.waitForSelector('canvas')
-  assert.match(await title(), /糯米冰糖葫芦/)
+  assert.match(await title(), /冰糖葫芦$/)
   await click('English')
   await click('Randomize')
-  assert.ok((await page.locator('.counter').textContent()) !== '10 / 10')
+  assert.notEqual(await count(), '10/10')
+  assert.equal(await page.locator('.grid .tile[aria-checked=true]').count(), parseInt(await count()))
   await click('Undo')
-  assert.equal(await page.locator('.counter').textContent(), '10 / 10')
+  assert.equal(await count(), '10/10')
+  const legacy = await browser.newPage()
+  await legacy.goto(url)
+  const v1 = JSON.stringify([
+    { ...JSON.parse(await readFile('tests/v1-dna.json', 'utf8')) },
+    { version: 1, broken: true },
+  ])
+  await legacy.evaluate((list) => {
+    localStorage.clear()
+    localStorage.setItem('tang-saved', list)
+  }, v1)
+  await legacy.reload()
+  assert.equal(await legacy.locator('.collection b').textContent(), '1')
+  assert.equal(await legacy.evaluate(() => localStorage.getItem('tang-saved')), v1)
+  await legacy.goto(url + '#dna=AQAAAGMAAQIAAQMBAAECAAABAAYIAAkA')
+  await legacy.waitForFunction(() =>
+    document.querySelector('h1')?.innerText.replaceAll('\u00a0', ' ').startsWith('Peach Chocolate'),
+  )
+  await legacy.close()
+  console.log('v1 saves and links passed')
   const phone = await init({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
     deviceScaleFactor: 2,
   })
-  await find('Chocolate', phone).tap()
+  await tile('Chocolate', phone).tap()
   await phone.waitForTimeout(750)
   const rect = await phone.locator('canvas').boundingBox()
   const px = rect.x + rect.width * 0.5,
@@ -201,10 +232,10 @@ try {
   await phone.waitForTimeout(200)
   await snap('scrolled', phone)
   assert.ok((await phone.locator('.stage').boundingBox()).y >= -2)
-  await find('Your stack', phone).tap()
-  await find('Move down', phone).first().tap()
+  await find('Your toppings', phone).tap()
+  await find('Move up', phone).last().tap()
   await find('Done', phone).tap()
-  assert.match(await phone.locator('h1').textContent(), /Chocolate Strawberry/)
+  assert.match(await phone.locator('h1').textContent(), /Chocolate Banana/)
   await find('Finish', phone).tap()
   await phone.waitForTimeout(1200)
   await snap('mobile', phone)
